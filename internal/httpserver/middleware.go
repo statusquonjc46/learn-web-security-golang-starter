@@ -65,16 +65,9 @@ func csrfBlock(origin string, tmpRenderer *templates.Renderer) middleware {
 					return
 				}
 				source = ref.Scheme + "://" + ref.Host
-
-				if origin != source {
-					reject()
-					return
-				}
-
-				next.ServeHTTP(responseWriter, request)
-				return
+			} else {
+				source = originClient
 			}
-			source = originClient
 
 			if origin != source {
 				reject()
