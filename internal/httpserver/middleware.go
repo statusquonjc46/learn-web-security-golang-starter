@@ -37,6 +37,17 @@ func applyNoSniff(next http.Handler) http.Handler {
 	})
 }
 
+func applyCSP(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		nonce := httpx.CSPNonce(r.Context())
+		cspString := fmt.Sprintf("default-src 'self'; script-src 'self' 'nonce-%s'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'", nonce)
+		rw.Header().Set("Content-Security-Policy", cspString)
+		rw.Header().Set("X-Frame-Options", "SAMEORIGIN")
+		rw.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		next.ServeHTTP(rw, r)
+	})
+}
+
 func csrfBlock(origin string, tmpRenderer *templates.Renderer) middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
@@ -79,21 +90,17 @@ func csrfBlock(origin string, tmpRenderer *templates.Renderer) middleware {
 	}
 }
 
-func permissiveCORS(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
-		if origin := request.Header.Get("Origin"); origin != "" {
-			responseWriter.Header().Set("Access-Control-Allow-Origin", origin)
-			responseWriter.Header().Set("Access-Control-Allow-Credentials", "true")
-			responseWriter.Header().Set("Vary", "Origin")
-		}
-		if request.Method == http.MethodOptions {
-			responseWriter.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			responseWriter.Header().Set("Access-Control-Allow-Headers", request.Header.Get("Access-Control-Request-Headers"))
-			responseWriter.WriteHeader(http.StatusNoContent)
-			return
-		}
-		next.ServeHTTP(responseWriter, request)
+func publicCORS(next http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		rw.Header().Set("Access-Control-Allow-Origin", "*")
+		next.ServeHTTP(rw, r)
 	})
+}
+
+func allowedOptions(rw http.ResponseWriter, r *http.Request) {
+	rw.Header().Set("Access-Control-Allow-Methods", "GET")
+	rw.Header().Set("Access-Control-Allow-Origin", "*")
+	rw.WriteHeader(204)
 }
 
 func cspNonce(next http.Handler) http.Handler {
