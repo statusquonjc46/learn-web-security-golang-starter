@@ -44,6 +44,13 @@ func applyCSP(next http.Handler) http.Handler {
 		rw.Header().Set("Content-Security-Policy", cspString)
 		rw.Header().Set("X-Frame-Options", "SAMEORIGIN")
 		rw.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		rw.Header().Set("Cross-Origin-Opener-Policy", "same-origin")
+		rw.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+		rw.Header().Set("Origin-Agent-Cluster", "?1")
+		rw.Header().Set("X-DNS-Prefetch-Control", "off")
+		rw.Header().Set("X-Download-Options", "noopen")
+		rw.Header().Set("X-Permitted-Cross-Domain-Policies", "none")
+		rw.Header().Set("X-XSS-Protection", "0")
 		next.ServeHTTP(rw, r)
 	})
 }
@@ -101,6 +108,13 @@ func allowedOptions(rw http.ResponseWriter, r *http.Request) {
 	rw.Header().Set("Access-Control-Allow-Methods", "GET")
 	rw.Header().Set("Access-Control-Allow-Origin", "*")
 	rw.WriteHeader(204)
+}
+
+func widgetCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		rw.Header().Set("Cross-Origin-Resource-Policy", "cross-origin")
+		next.ServeHTTP(rw, r)
+	})
 }
 
 func cspNonce(next http.Handler) http.Handler {
